@@ -19,7 +19,7 @@ TebexCommandRunner.doOfflineCommands = function()
                 continue
             end
 
-            Tebex.warn("Run command " .. commandToRun)
+            Tebex.info("Run command " .. commandToRun)
             RunConsoleCommand(unpack(string.Explode(" ", commandToRun)))
 
             table.insert(executedCommands, cmd["id"])
@@ -36,15 +36,15 @@ TebexCommandRunner.doOfflineCommands = function()
             TebexCommandRunner.deleteCommands(executedCommands)
             executedCommands = {}
         end
-    end, function(body)
-        print (body["error_code"] .. " " .. body["error_message"])
+    end, function(body, code)
+        Tebex.warn("offline-commands fetch failed: " .. TebexApiClient.describeError(body, code))
     end)
     apiclient = nil
 
 end
 
 TebexCommandRunner.doOnlineCommands = function(playerPluginId, playerName, playerId)
-    Tebex.warn("Running online commands for " .. playerName .. " (" .. playerId .. ")");
+    Tebex.info("Running online commands for " .. playerName .. " (" .. playerId .. ")");
     apiclient = TebexApiClient:init(config:get("baseUrl"), config:get("secret"))
     apiclient:get("/queue/online-commands/" .. playerPluginId, function(response)
         commands = response.commands
@@ -60,7 +60,7 @@ TebexCommandRunner.doOnlineCommands = function(playerPluginId, playerName, playe
                 continue
             end
 
-            Tebex.warn("Run command " .. commandToRun)
+            Tebex.info("Run command " .. commandToRun)
             RunConsoleCommand(unpack(string.Explode(" ", commandToRun)))
 
             table.insert(executedCommands, cmd["id"])
@@ -77,8 +77,8 @@ TebexCommandRunner.doOnlineCommands = function(playerPluginId, playerName, playe
             TebexCommandRunner.deleteCommands(executedCommands)
             executedCommands = {}
         end
-    end, function(body)
-        print (body["error_code"] .. " " .. body["error_message"])
+    end, function(body, code)
+        Tebex.warn("online-commands fetch failed for " .. playerPluginId .. ": " .. TebexApiClient.describeError(body, code))
     end)
 
     apiclient = nil
@@ -104,8 +104,8 @@ TebexCommandRunner.deleteCommands = function(commandIds)
 
     apiclient = TebexApiClient:init(config:get("baseUrl"), config:get("secret"))
     apiclient:delete(endpoint, function(response)
-    end, function(body)
-        print (body["error_code"] .. " " .. body["error_message"])
+    end, function(body, code)
+        Tebex.warn("Could not mark commands [" .. table.concat(commandIds, ",") .. "] as executed: " .. TebexApiClient.describeError(body, code))
     end)
     apiclient = nil
 end

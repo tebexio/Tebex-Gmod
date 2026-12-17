@@ -1,16 +1,25 @@
 if not Tebex then
 	Tebex = {}
 	Tebex.commands = {}
+	Tebex.version = "0.4"
 
 	Tebex.nextCheck = 15 * 60
 	Tebex.lastCalled = os.time() - 14 * 60
 
+	-- info and ok only print. warn and err also report the message to Tebex's
+	-- plugin logs (see tebex/client/pluginlogs.lua).
+	Tebex.info = function ( msg )
+		print (msg)
+	end
+
 	Tebex.warn = function ( msg )
 		print (msg)
+		if TebexPluginLogs then TebexPluginLogs.report("WARN", msg) end
 	end
 
 	Tebex.err = function ( msg )
 		print (msg)
+		if TebexPluginLogs then TebexPluginLogs.report("ERROR", msg) end
 	end
 
 	Tebex.ok = function ( msg )
@@ -22,12 +31,13 @@ if not Tebex then
 	file.CreateDir( "tebex" )
 
 	Msg( "\n///////////////////////////////\n" )
-	Msg( "//      TebexGmod v 0.3      //\n" )
+	Msg( "//      TebexGmod v " .. Tebex.version .. "      //\n" )
 	Msg( "//   https://www.tebex.io/   //\n" )
 	Msg( "///////////////////////////////\n" )
 	Msg( "// Loading...                //\n" )
 
 	include( "tebex/client/apiclient.lua" )
+	include( "tebex/client/pluginlogs.lua" )
 	include( "tebex/models/config.lua" )
 
 	include( "tebex/commands/secret.lua" )
@@ -41,7 +51,7 @@ if not Tebex then
 
 	config = TebexConfig:init()
 
-	concommand.Add("tebex", function(ply, cmd, args)
+	concommand.Add("tebex", TebexPluginLogs.protect("tebex console command", function(ply, cmd, args)
 		 -- Only allow commands directly from the server
 		if (IsValid(ply)) then return end
 
@@ -57,10 +67,13 @@ if not Tebex then
 
 		Tebex.commands[args[2]](args);
 
-	end)
+	end))
 
 
 	Tebex.doCheck = function ()
+		-- Without a secret key every check would be refused.
+		if (config:get("secret") == "") then return end
+
 		if ((os.time() - Tebex.lastCalled) > Tebex.nextCheck) then
 			Tebex.lastCalled = os.time()
 			Tebex.commands["forcecheck"](nil, {":", "forcecheck"})
@@ -68,19 +81,25 @@ if not Tebex then
 	end
 
 
-	hook.Add( "Initialize", "StartUp", function()
+	hook.Add( "Initialize", "StartUp", TebexPluginLogs.protect("Initialize hook", function()
 		if (config:get("secret") == "") then
-			Tebex.err( "You have not yet defined your secret key. Use tebex:secret <secret> to define your key" )
+			-- Not reported: without a secret key the event cannot be tied to a store.
+			Tebex.info( "You have not yet defined your secret key. Use tebex:secret <secret> to define your key" )
 		else
-			Tebex.ok("Starting Tebex_Gmod 0.1")
-			timer.Simple(5, function()
+			Tebex.ok("Starting Tebex_Gmod " .. Tebex.version)
+			timer.Simple(5, TebexPluginLogs.protect("startup information check", function()
 				Tebex.commands["info"](nil, {":", "info"})
-			end)
+			end))
 
 		end
 
-		timer.Create( "checker", 10, 0, Tebex.doCheck )
+		timer.Create( "checker", 10, 0, TebexPluginLogs.protect("queue check timer", Tebex.doCheck) )
 		timer.Start("checker")
-	end )
+
+		timer.Create( "Tebex.PluginLogs", TebexPluginLogs.flushSeconds(), 0, TebexPluginLogs.flush )
+	end ) )
+
+	-- Best effort: the request may not complete before the server exits.
+	hook.Add( "ShutDown", "Tebex.PluginLogs", TebexPluginLogs.flush )
 
 end
