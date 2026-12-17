@@ -55,8 +55,8 @@ local function insert(sig, ev)
     end
 end
 
--- level is "INFO", "WARN" or "ERROR". metadata is an optional table of extra
--- string fields sent with the event.
+-- level is "INFO", "WARNING" or "ERROR" (the service rejects anything else).
+-- metadata is an optional table of extra fields sent with the event.
 function TebexPluginLogs.report(level, message, trace, metadata)
     if not TebexPluginLogs.enabled() then return end
 
@@ -134,7 +134,8 @@ function TebexPluginLogs.buildPayload(batch)
             event_level = ev.level,
             event_message = ev.message,
             trace = ev.trace,
-            metadata = metadata
+            -- The service only accepts metadata as a string.
+            metadata = util.TableToJSON(metadata)
         })
     end
     return payload

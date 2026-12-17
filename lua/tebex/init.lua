@@ -14,7 +14,7 @@ if not Tebex then
 
 	Tebex.warn = function ( msg )
 		print (msg)
-		if TebexPluginLogs then TebexPluginLogs.report("WARN", msg) end
+		if TebexPluginLogs then TebexPluginLogs.report("WARNING", msg) end
 	end
 
 	Tebex.err = function ( msg )
